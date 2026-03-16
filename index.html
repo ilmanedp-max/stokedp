@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Inventaris Alat Jaringan</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+
+*{box-sizing:border-box;}
+
+body{
+font-family:Poppins;
+background:#f4f6fb;
+margin:0;
+}
+
+header{
+background:#1e88e5;
+color:white;
+padding:15px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.profile{
+display:flex;
+align-items:center;
+gap:10px;
+}
+
+.profile img{
+width:40px;
+height:40px;
+border-radius:50%;
+cursor:pointer;
+}
+
+.profile-name{
+font-size:14px;
+cursor:pointer;
+}
+
+.container{
+max-width:1100px;
+margin:auto;
+padding:15px;
+}
+
+.card{
+background:white;
+border-radius:12px;
+padding:15px;
+margin-bottom:15px;
+box-shadow:0 4px 10px rgba(0,0,0,0.1);
+}
+
+.dashboard{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;
+}
+
+.stat{
+background:#1e88e5;
+color:white;
+padding:15px;
+border-radius:10px;
+text-align:center;
+}
+
+.stat h2{
+margin:5px 0 0 0;
+}
+
+.form-grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;
+}
+
+input{
+width:100%;
+padding:10px;
+border-radius:8px;
+border:1px solid #ddd;
+}
+
+button{
+background:#1e88e5;
+border:none;
+color:white;
+padding:10px;
+border-radius:8px;
+cursor:pointer;
+}
+
+button:hover{
+background:#1565c0;
+}
+
+.search{
+width:100%;
+padding:10px;
+border-radius:8px;
+border:1px solid #ddd;
+margin-bottom:10px;
+}
+
+.table{
+width:100%;
+border-collapse:collapse;
+}
+
+.table th{
+background:#f0f3fa;
+padding:10px;
+font-size:14px;
+}
+
+.table td{
+padding:10px;
+border-bottom:1px solid #eee;
+font-size:14px;
+text-align:center;
+}
+
+.actions button{
+padding:5px 7px;
+font-size:12px;
+margin:2px;
+}
+
+img{
+width:50px;
+border-radius:6px;
+}
+
+.export{
+background:#4caf50;
+margin-top:10px;
+}
+
+.export-one{
+background:#ff9800;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<div>Inventaris Alat Jaringan</div>
+
+<div class="profile">
+
+<img id="fotoProfil" src="https://i.imgur.com/1X6K7QF.png" onclick="gantiFotoProfil()">
+
+<input type="file" id="uploadProfil" accept="image/*" style="display:none">
+
+<div class="profile-name" onclick="editProfil()" id="namaProfil">Admin</div>
+
+</div>
+
+</header>
+
+<div class="container">
+
+<div class="card dashboard">
+
+<div class="stat">
+Total Alat
+<h2 id="total">0</h2>
+</div>
+
+<div class="stat">
+Total Stok
+<h2 id="stok">0</h2>
+</div>
+
+</div>
+
+<div class="card">
+
+<h3>Tambah Alat</h3>
+
+<div class="form-grid">
+
+<input type="text" id="nama" placeholder="Nama alat">
+
+<input type="text" id="kategori" placeholder="Kategori (isi manual)">
+
+<input type="text" id="satuan" placeholder="Satuan (PCS / Meter)">
+
+<input type="number" id="stokInput" placeholder="Jumlah stok">
+
+<input type="file" id="foto">
+
+</div>
+
+<br>
+
+<button onclick="tambah()">Simpan Alat</button>
+
+</div>
+
+<div class="card">
+
+<input type="text" id="search" class="search" placeholder="Cari alat..." onkeyup="cari()">
+
+<table class="table">
+
+<thead>
+
+<tr>
+<th>Foto</th>
+<th>Nama</th>
+<th>Kategori</th>
+<th>Stok</th>
+<th>Aksi</th>
+</tr>
+
+</thead>
+
+<tbody id="data"></tbody>
+
+</table>
+
+<br>
+
+<button class="export" onclick="exportPDF()">Export Semua PDF</button>
+
+</div>
+
+</div>
+
+<script>
+
+let db = JSON.parse(localStorage.getItem("inventaris")) || []
+let profil = localStorage.getItem("profil") || "Admin"
+let fotoProfil = localStorage.getItem("fotoProfil") || "https://i.imgur.com/1X6K7QF.png"
+
+document.getElementById("namaProfil").innerText = profil
+document.getElementById("fotoProfil").src = fotoProfil
+
+function simpan(){
+localStorage.setItem("inventaris", JSON.stringify(db))
+}
+
+function tampil(){
+
+let html=""
+let total=0
+
+db.forEach((d,i)=>{
+
+total += parseInt(d.stok)
+
+html+=`
+<tr>
+
+<td><img src="${d.foto}"></td>
+
+<td>${d.nama}</td>
+
+<td>${d.kategori}</td>
+
+<td>${d.stok} ${d.satuan}</td>
+
+<td class="actions">
+
+<button onclick="tambahStok(${i})">➕</button>
+
+<button onclick="keluar(${i})">➖</button>
+
+<button onclick="edit(${i})">✏</button>
+
+<button onclick="hapus(${i})">🗑</button>
+
+<button class="export-one" onclick="exportSatu(${i})">PDF</button>
+
+</td>
+
+</tr>
+`
+
+})
+
+document.getElementById("data").innerHTML=html
+document.getElementById("total").innerText=db.length
+document.getElementById("stok").innerText=total
+
+}
+
+function tambah(){
+
+let nama=document.getElementById("nama").value
+let kategori=document.getElementById("kategori").value
+let satuan=document.getElementById("satuan").value
+let stok=document.getElementById("stokInput").value
+let file=document.getElementById("foto").files[0]
+
+if(!nama || !stok){
+alert("Isi data dulu")
+return
+}
+
+let reader=new FileReader()
+
+reader.onload=function(e){
+
+let foto=e.target.result
+
+db.push({nama,kategori,satuan,stok,foto})
+
+simpan()
+tampil()
+
+}
+
+if(file){
+reader.readAsDataURL(file)
+}else{
+db.push({nama,kategori,satuan,stok,foto:""})
+simpan()
+tampil()
+}
+
+document.getElementById("nama").value=""
+document.getElementById("kategori").value=""
+document.getElementById("satuan").value=""
+document.getElementById("stokInput").value=""
+document.getElementById("foto").value=""
+
+}
+
+function tambahStok(i){
+
+let jumlah=prompt("Tambah stok")
+
+if(jumlah){
+db[i].stok=parseInt(db[i].stok)+parseInt(jumlah)
+simpan()
+tampil()
+}
+
+}
+
+function keluar(i){
+
+let jumlah=prompt("Barang keluar")
+
+if(jumlah){
+db[i].stok=parseInt(db[i].stok)-parseInt(jumlah)
+simpan()
+tampil()
+}
+
+}
+
+function edit(i){
+
+let nama=prompt("Edit nama alat",db[i].nama)
+
+if(nama){
+db[i].nama=nama
+simpan()
+tampil()
+}
+
+}
+
+function hapus(i){
+
+if(confirm("Hapus alat?")){
+
+db.splice(i,1)
+
+simpan()
+tampil()
+
+}
+
+}
+
+function cari(){
+
+let keyword=document.getElementById("search").value.toLowerCase()
+
+let rows=document.querySelectorAll("#data tr")
+
+rows.forEach(r=>{
+
+let nama=r.children[1].innerText.toLowerCase()
+
+r.style.display = nama.includes(keyword) ? "" : "none"
+
+})
+
+}
+
+function editProfil(){
+
+let nama=prompt("Nama profil")
+
+if(nama){
+localStorage.setItem("profil",nama)
+document.getElementById("namaProfil").innerText=nama
+}
+
+}
+
+function gantiFotoProfil(){
+document.getElementById("uploadProfil").click()
+}
+
+document.getElementById("uploadProfil").addEventListener("change",function(){
+
+let file=this.files[0]
+
+let reader=new FileReader()
+
+reader.onload=function(e){
+
+let foto=e.target.result
+
+localStorage.setItem("fotoProfil",foto)
+
+document.getElementById("fotoProfil").src=foto
+
+}
+
+reader.readAsDataURL(file)
+
+})
+
+function exportPDF(){
+
+const { jsPDF } = window.jspdf
+let doc = new jsPDF()
+
+doc.text("Laporan Inventaris Alat Jaringan",20,20)
+
+let y=30
+
+db.forEach((d,i)=>{
+
+doc.text(`${i+1}. ${d.nama} - ${d.kategori} - ${d.stok} ${d.satuan}`,20,y)
+
+y+=10
+
+})
+
+doc.save("inventaris_semua.pdf")
+
+}
+
+function exportSatu(i){
+
+const { jsPDF } = window.jspdf
+let doc = new jsPDF()
+
+let d=db[i]
+
+doc.text("Data Alat Jaringan",20,20)
+
+doc.text(`Nama : ${d.nama}`,20,40)
+doc.text(`Kategori : ${d.kategori}`,20,50)
+doc.text(`Stok : ${d.stok} ${d.satuan}`,20,60)
+
+doc.save(d.nama+".pdf")
+
+}
+
+tampil()
+
+</script>
+
+</body>
+</html>
